@@ -5,6 +5,8 @@ application-local.properties
 target/
 *.pkl.bak
 
+__pycache__/
+
 # dataset must not be committed
 data/
 

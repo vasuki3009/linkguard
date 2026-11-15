@@ -1,13 +1,17 @@
 package com.fakelinkbot.controller;
 
 import com.fakelinkbot.model.AnalysisResult;
+import com.fakelinkbot.service.MessageGatekeeper;
 import com.fakelinkbot.service.NlpService;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
 
@@ -18,51 +22,82 @@ public class TelegramController {
     @Autowired
     private NlpService nlpService;
 
-    @org.springframework.beans.factory.annotation.Value("${telegram.bot.token}")
-    private String BOT_TOKEN;
+    @Autowired
+    private MessageGatekeeper gatekeeper;
+
+    @Value("${telegram.bot.token}")
+    private String botToken;
+
+    @Value("${telegram.webhook.secret:}")
+    private String webhookSecret;
 
     @PostMapping("/webhook")
-    public ResponseEntity<String> receiveMessage(@RequestBody Map<String, Object> update) {
+    public ResponseEntity<String> receiveMessage(
+            @RequestBody Map<String, Object> update,
+            @RequestHeader(value = "X-Telegram-Bot-Api-Secret-Token", required = false) String secretHeader
+    ) {
+        // Webhook secret validation (skip if not configured)
+        if (webhookSecret != null && !webhookSecret.isBlank()) {
+            if (secretHeader == null || secretHeader.isBlank()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("");
+            }
+            if (!constantTimeEquals(webhookSecret, secretHeader)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("");
+            }
+        }
 
         try {
-            System.out.println("📩 Telegram Update: " + update);
-
-            // 🔹 Extract message text
             Map message = (Map) update.get("message");
             if (message == null) return ResponseEntity.ok("No message");
 
+            // Dedup by update_id
+            Object updateId = update.get("update_id");
+            if (updateId != null && gatekeeper.isDuplicate("tg:" + updateId)) {
+                return ResponseEntity.ok("");
+            }
+
             String text = (String) message.get("text");
             Map chat = (Map) message.get("chat");
-            Integer chatId = (Integer) chat.get("id");
+            Object chatId = chat.get("id");
 
-            // 🔹 Extract URL
+            // Rate limit by chat id
+            if (gatekeeper.isRateLimited("tg:" + chatId)) {
+                sendMessage(chatId, "You're sending too many requests. Please wait a minute.");
+                return ResponseEntity.ok("OK");
+            }
+
             String url = extractUrl(text);
 
-            // 🔹 Analysis (rules + ML scoring service, see NlpService)
+            // URL validation
+            if (url != null && !url.equals(text)) {
+                String err = gatekeeper.validateUrl(url);
+                if (err != null) {
+                    sendMessage(chatId, err);
+                    return ResponseEntity.ok("OK");
+                }
+            }
+
             AnalysisResult nlpResult = nlpService.analyze(text);
             List<String> reasons = nlpResult.getReasons();
 
-            // 🔹 Build reply
             String level = nlpResult.getLevel();
-            String emoji = "DANGEROUS".equals(level) ? "🚨" : "SUSPICIOUS".equals(level) ? "⚠️" : "✅";
+            String emoji = "DANGEROUS".equals(level) ? "!" : "SUSPICIOUS".equals(level) ? "?" : "";
 
             StringBuilder reply = new StringBuilder();
-            reply.append("🔍 Link Analysis\n\n");
+            reply.append("Link Analysis\n\n");
             reply.append("URL: ").append(url).append("\n");
-            reply.append(emoji).append(" Verdict: ").append(level).append("\n");
-            reply.append("📊 Risk score: ").append(nlpResult.getScore()).append("/100\n");
-            reply.append("🤖 Engine: ").append(nlpResult.getAnalyzedBy()).append("\n\n");
+            reply.append("Verdict: ").append(level).append("\n");
+            reply.append("Risk score: ").append(nlpResult.getScore()).append("/100\n");
+            reply.append("Engine: ").append(nlpResult.getAnalyzedBy()).append("\n\n");
 
             if (!reasons.isEmpty()) {
-                reply.append("🧠 Reasons:\n");
+                reply.append("Reasons:\n");
                 for (String r : reasons) {
                     reply.append("- ").append(r).append("\n");
                 }
             }
 
-            // 🔹 Send message back to Telegram
             sendMessage(chatId, reply.toString());
-
             return ResponseEntity.ok("OK");
 
         } catch (Exception e) {
@@ -71,22 +106,21 @@ public class TelegramController {
         }
     }
 
-    // 🔹 Send message to Telegram
-    private void sendMessage(Integer chatId, String text) {
+    private static boolean constantTimeEquals(String a, String b) {
+        byte[] ab = a.getBytes(StandardCharsets.UTF_8);
+        byte[] bb = b.getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(ab, bb);
+    }
+
+    private void sendMessage(Object chatId, String text) {
         RestTemplate restTemplate = new RestTemplate();
-
-        String url = "https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage";
-
-        Map<String, Object> body = Map.of(
-                "chat_id", chatId,
-                "text", text
-        );
-
+        String url = "https://api.telegram.org/bot" + botToken + "/sendMessage";
+        Map<String, Object> body = Map.of("chat_id", chatId, "text", text);
         restTemplate.postForEntity(url, body, String.class);
     }
 
-    // 🔍 Extract URL
     private String extractUrl(String message) {
+        if (message == null) return message;
         String[] words = message.split("\\s+");
         for (String word : words) {
             if (word.startsWith("http://") || word.startsWith("https://")) {

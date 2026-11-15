@@ -97,6 +97,12 @@
             <version>9.14.1</version>
         </dependency>
 
+        <!-- Caffeine cache (dedup + rate limiting) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
