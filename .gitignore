@@ -1,2 +1,6 @@
 # Project exclude paths
 /target/
+.env
+application-local.properties
+target/
+*.pkl.bak

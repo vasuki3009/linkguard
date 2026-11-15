@@ -18,7 +18,8 @@ public class TelegramController {
     @Autowired
     private NlpService nlpService;
 
-    private final String BOT_TOKEN ="8489022830:AAH2CogkOS2E77cSjVhsb5QIKcnW-leXFrQ";
+    @org.springframework.beans.factory.annotation.Value("${telegram.bot.token}")
+    private String BOT_TOKEN;
 
     @PostMapping("/webhook")
     public ResponseEntity<String> receiveMessage(@RequestBody Map<String, Object> update) {

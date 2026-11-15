@@ -50,6 +50,13 @@
             <version>4.12.0</version>
         </dependency>
 
+        <!-- Guava (InternetDomainName for registered-domain extraction) -->
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+            <version>33.0.0-jre</version>
+        </dependency>
+
         <!-- JSON -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

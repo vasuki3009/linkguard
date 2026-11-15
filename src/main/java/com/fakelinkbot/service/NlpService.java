@@ -34,7 +34,8 @@ public class NlpService {
 
             // Take the HIGHER risk score (safer for user)
             int finalScore    = ruleScore;
-            String analyzedBy = "Java Rule Engine";
+            String analyzedBy = "Java Rule Engine (ML check unavailable)";
+            boolean mlUsed = mlResult != null;
 
             if (mlResult != null) {
                 if (mlResult.getScore() > ruleScore) {
@@ -46,6 +47,9 @@ public class NlpService {
             List<String> reasonList = new ArrayList<>();
             for (String line : reasons.toString().split("\n")) {
                 if (!line.trim().isEmpty()) reasonList.add(line.trim());
+            }
+            if (!mlUsed) {
+                reasonList.add("ML check unavailable - verdict is based on rule engine only");
             }
 
             return buildResult(
@@ -83,6 +87,12 @@ public class NlpService {
             java.net.http.HttpResponse<String> response =
                     client.send(request,
                             java.net.http.HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() != 200) {
+                // 503 (or any non-200) means the ML service could not produce a verdict
+                System.out.println("❌ ML unavailable: HTTP " + response.statusCode());
+                return null;
+            }
 
             String body = response.body();
             System.out.println("🤖 ML Response: " + body);

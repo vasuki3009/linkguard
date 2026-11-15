@@ -3,6 +3,10 @@ from pydantic import BaseModel
 import numpy as np
 import joblib
 import os
+import logging
+from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("ml_service")
 
 app = FastAPI()
 
@@ -25,14 +29,11 @@ class URLRequest(BaseModel):
 def analyze_url(url: str):
     try:
         if model is None:
-            return {
-                "url": url,
-                "score": 0,
-                "level": "SAFE",
-                "confidence": 0,
-                "model": "No model loaded",
-                "error": "Run train_model.py first"
-            }
+            logger.error("Prediction requested but no model is loaded")
+            return JSONResponse(status_code=503, content={
+                "error": "model_unavailable",
+                "detail": "No trained model loaded. Run train_model.py first"
+            })
 
         # Extract features using your existing feature_extractor
         features = extract_features(url)
@@ -64,14 +65,11 @@ def analyze_url(url: str):
         }
 
     except Exception as e:
-        print(f"❌ Error analyzing {url}: {e}")
-        return {
-            "url": url,
-            "score": 0,
-            "level": "SAFE",
-            "confidence": 0,
-            "error": str(e)
-        }
+        logger.exception("Error analyzing URL")
+        return JSONResponse(status_code=503, content={
+            "error": "prediction_failed",
+            "detail": str(e)
+        })
 
 @app.post("/predict")
 async def predict(request: URLRequest):
