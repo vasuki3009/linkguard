@@ -4,3 +4,6 @@
 application-local.properties
 target/
 *.pkl.bak
+
+# dataset must not be committed
+data/

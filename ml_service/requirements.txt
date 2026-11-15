@@ -1,0 +1,10 @@
+fastapi==0.135.1
+joblib==1.5.3
+numpy==2.3.2
+pandas==2.3.2
+pydantic==2.12.5
+pytest==8.4.2
+requests==2.32.5
+scikit-learn==1.8.0
+tldextract==5.4.0
+uvicorn==0.41.0
