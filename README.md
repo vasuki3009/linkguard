@@ -54,17 +54,10 @@ Lexical features alone have limited recall; the system uses threat feeds and rul
 cp compose.env.example .env
 # Fill in TELEGRAM_BOT_TOKEN, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN
 
-# Train the ML model (needed once — models are not committed)
-cd ml_service/training
-python build_dataset.py
-python train_v2.py --version v2_1
-cd ../..
-
-# Run
 docker compose up --build
 ```
 
-The Java app runs on port 8080, the ML service on 8001. Health checks: `/actuator/health` and `/health`.
+The ML model is trained at Docker build time (~10 min on the first build). The Java app runs on port 8080, the ML service on 8001. Health checks: `/actuator/health` and `/health`.
 
 ## Project structure
 
