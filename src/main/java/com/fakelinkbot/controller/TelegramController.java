@@ -38,33 +38,20 @@ public class TelegramController {
             // 🔹 Extract URL
             String url = extractUrl(text);
 
-            // 🔹 Call Python ML API
-            RestTemplate restTemplate = new RestTemplate();
-            String apiUrl = "http://127.0.0.1:5000/predict";
-
-            Map<String, String> request = Map.of("url", url);
-
-            ResponseEntity<Map> mlResponse =
-                    restTemplate.postForEntity(apiUrl, request, Map.class);
-
-            Map result = mlResponse.getBody();
-            if (result == null) throw new RuntimeException("ML API error");
-
-            String prediction = (String) result.get("prediction");
-            Double confidence = Double.valueOf(result.get("confidence").toString());
-
-            // 🔹 NLP Analysis
+            // 🔹 Analysis (rules + ML scoring service, see NlpService)
             AnalysisResult nlpResult = nlpService.analyze(text);
             List<String> reasons = nlpResult.getReasons();
 
             // 🔹 Build reply
-            String emoji = prediction.equalsIgnoreCase("PHISHING") ? "🚨" : "✅";
+            String level = nlpResult.getLevel();
+            String emoji = "DANGEROUS".equals(level) ? "🚨" : "SUSPICIOUS".equals(level) ? "⚠️" : "✅";
 
             StringBuilder reply = new StringBuilder();
             reply.append("🔍 Link Analysis\n\n");
             reply.append("URL: ").append(url).append("\n");
-            reply.append(emoji).append(" Prediction: ").append(prediction).append("\n");
-            reply.append("📊 Confidence: ").append((int)(confidence * 100)).append("%\n\n");
+            reply.append(emoji).append(" Verdict: ").append(level).append("\n");
+            reply.append("📊 Risk score: ").append(nlpResult.getScore()).append("/100\n");
+            reply.append("🤖 Engine: ").append(nlpResult.getAnalyzedBy()).append("\n\n");
 
             if (!reasons.isEmpty()) {
                 reply.append("🧠 Reasons:\n");

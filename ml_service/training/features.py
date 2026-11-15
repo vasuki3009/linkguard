@@ -7,12 +7,13 @@ import ipaddress
 import math
 import re
 from collections import Counter
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import tldextract
 
-# Offline: use the public-suffix snapshot bundled with tldextract, no fetch, no disk cache.
-_EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+# Offline: bundled public-suffix snapshot, no fetch, no disk cache. Private suffixes ON, so
+# x.pages.dev / x.github.io / x.blogspot.com are each their own registered domain (and group).
+_EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)
 
 SUSPICIOUS_KEYWORDS = ("login", "secure", "verify", "account", "update", "bank")
 
@@ -107,10 +108,47 @@ def _brand_mismatch(tokens, registered):
     return 0
 
 
+def canonicalize_url(url, strip_userinfo=True):
+    """The ONE canonical form used by training (build_dataset.py), serving (app.py) and features.
+
+    - add http:// if there is no scheme; lowercase scheme and host; drop a trailing dot on the host
+    - drop the fragment; drop the default port (:80 for http, :443 for https)
+    - empty path becomes "/"
+    - strip user:pass@ (unless strip_userinfo=False, used when STORING dataset URLs so that
+      extract_features can still see the original '@' flags)
+    Unparseable input is returned stripped but otherwise unchanged. Idempotent.
+    """
+    u = (url or "").strip()
+    if not u:
+        return u
+    if not _SCHEME_RE.match(u):
+        u = "http://" + u
+    try:
+        p = urlsplit(u)
+        host = p.hostname
+        port = p.port
+    except ValueError:
+        return u
+    if not host:
+        return u
+    scheme = p.scheme.lower()
+    host = host.rstrip(".")
+    if ":" in host:
+        host = f"[{host}]"
+    default = (scheme == "http" and port == 80) or (scheme == "https" and port == 443)
+    netloc = host if port is None or default else f"{host}:{port}"
+    if not strip_userinfo and "@" in p.netloc:
+        netloc = p.netloc.rsplit("@", 1)[0] + "@" + netloc
+    return urlunsplit((scheme, netloc, p.path or "/", p.query, ""))
+
+
 def extract_features(url):
-    """url -> dict of numeric features in FEATURE_NAMES order."""
-    scheme, host, path, query, netloc = split_url(url)
-    raw = url or ""
+    """url -> dict of numeric features in FEATURE_NAMES order (always on the canonical URL)."""
+    original = url or ""
+    has_at = int("@" in original)                       # flags come from the ORIGINAL url,
+    has_userinfo = int("@" in split_url(original)[4])   # before userinfo is stripped
+    raw = canonicalize_url(original)
+    scheme, host, path, query, netloc = split_url(raw)
     ip = is_ip_host(host)
 
     if host and not ip:
@@ -147,8 +185,8 @@ def extract_features(url):
         "special_chars": sum(c in _SPECIAL_CHARS for c in raw),
         "subdomain_count": len(sub_labels),
         "is_ip_host": int(ip),
-        "has_at_symbol": int("@" in raw),
-        "has_userinfo": int("@" in netloc),
+        "has_at_symbol": has_at,
+        "has_userinfo": has_userinfo,
         "has_port": has_port,
         "has_punycode": int("xn--" in host),
         "is_https": int(scheme == "https"),
