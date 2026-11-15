@@ -1,0 +1,41 @@
+services:
+  java-app:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      ML_SERVICE_URL: http://ml-service:8001
+      ml.service.url: http://ml-service:8001
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ml-service:
+    build: ./ml_service
+    ports:
+      - "8001:8001"
+    environment:
+      LINKGUARD_MODEL_DIR: training/models/v2_1
+    restart: unless-stopped
+
+  # ── Future work ──
+  # postgres:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_DB: linkguard
+  #     POSTGRES_USER: linkguard
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+  #
+  # redis:
+  #   image: redis:7-alpine
+  #   ports:
+  #     - "6379:6379"
+  #
+  # volumes:
+  #   pgdata:
