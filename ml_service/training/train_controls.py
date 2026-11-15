@@ -20,11 +20,13 @@ import sklearn
 from sklearn.inspection import permutation_importance
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
-from features import FEATURE_NAMES, extract_features
+from features import FEATURE_NAMES, _EXTRACT, extract_features
 from train import SEED, fit_calibrated, make_models, metrics_for, recall_at_fpr
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "models" / "v1_controls"
+OUT = HERE / "models" / "v2_1_controls"
+DEFAULT_TITLE = "LinkGuard controls on canonicalized data (v2_1)"
+REGEN_CMD = "cd ml_service/training && python train_controls.py"
 R_KEY = "recall_at_1pct_fpr"
 MIN_DOMAINS_PER_SOURCE = 200
 N_TREES = 100      # was 300 in train.py; reduced for speed in the controls only
@@ -142,14 +144,31 @@ def cross_source(df):
     raise NotImplementedError("enough data now: implement the cross-source split here")
 
 
+def data_stats(df):
+    out = {}
+    for label, name in ((1, "phishing"), (0, "benign")):
+        c = df[df.label == label]
+        subs = [bool(_EXTRACT(urlsplit(u).hostname or "").subdomain) for u in c.url]
+        https = c.url.str.startswith("https://").mean()
+        path = [len(urlsplit(u).path) > 1 or bool(urlsplit(u).query) for u in c.url]
+        out[name] = {"rows": int(len(c)), "rows_per_source": c.source.value_counts().to_dict(),
+                     "unique_registered_domains": int(c.registered_domain.nunique()),
+                     "fraction_with_subdomain": round(float(np.mean(subs)), 4),
+                     "fraction_https": round(float(https), 4),
+                     "fraction_with_path_or_query": round(float(np.mean(path)), 4),
+                     "top10_registered_domains": [[k, int(v)] for k, v in c.registered_domain.value_counts().head(10).items()]}
+    both = set(df[df.label == 1].registered_domain) & set(df[df.label == 0].registered_domain)
+    out["registered_domains_in_both_classes"] = len(both)
+    return out
+
+
 def main():
     global OUT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", help="comma-separated experiment letters, e.g. A,D,E")
+    ap.add_argument("--only", default="A,D,E", help="comma-separated experiment letters (default A,D,E)")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--data", default=str(HERE / "data" / "urls.csv"))
-    ap.add_argument("--title", default="LinkGuard controls (rerun on rebuilt data)")
-    ap.add_argument("--stats", default=None, help="data_stats.json to embed (default: <out>/data_stats.json)")
+    ap.add_argument("--title", default=DEFAULT_TITLE)
     args = ap.parse_args()
     OUT = Path(args.out)
     only = set(args.only.upper().split(",")) if args.only else None
@@ -202,24 +221,35 @@ def main():
                 if k in results]:
         detail.append(f"\n**{key}**\n")
         detail += [f"- {f}: {v:.4f}" for f, v in results[key]["top5_permutation_importance_holdout_AP_drop"]]
-    stats_md = ""
-    stats_file = Path(args.stats) if args.stats else OUT / "data_stats.json"
-    if stats_file.exists():
-        st = json.loads(stats_file.read_text(encoding="utf-8"))
-        stats_md = "\n## Data stats (data/urls.csv)\n\n| | phishing | benign |\n|---|---|---|\n"
-        for k, label in (("rows", "rows"), ("unique_registered_domains", "unique registered domains"),
-                         ("fraction_with_subdomain", "fraction with subdomain"),
-                         ("fraction_https", "fraction https"),
-                         ("fraction_with_path_or_query", "fraction with path/query")):
-            stats_md += f"| {label} | {st['phishing'][k]} | {st['benign'][k]} |\n"
-        for k in ("phishing", "benign"):
-            stats_md += (f"\n{k} rows per source: {st[k]['rows_per_source']}\n\n"
-                         f"top 10 {k} registered domains: {st[k]['top10_registered_domains']}\n")
-        stats_md += (f"\nFailed downloads: {st['failed_downloads']}; "
-                     f"registered domains in both classes: {st['registered_domains_in_both_classes']}\n")
+    st = data_stats(df)
+    (OUT / "data_stats.json").write_text(json.dumps(st, indent=2), encoding="utf-8")
+    stats_md = "\n## Data stats (data/urls.csv)\n\n| | phishing | benign |\n|---|---|---|\n"
+    for k, label in (("rows", "rows"), ("unique_registered_domains", "unique registered domains"),
+                     ("fraction_with_subdomain", "fraction with subdomain"),
+                     ("fraction_https", "fraction https"),
+                     ("fraction_with_path_or_query", "fraction with path/query")):
+        stats_md += f"| {label} | {st['phishing'][k]} | {st['benign'][k]} |\n"
+    for k in ("phishing", "benign"):
+        stats_md += (f"\n{k} rows per source: {st[k]['rows_per_source']}\n\n"
+                     f"top 10 {k} registered domains: {st[k]['top10_registered_domains']}\n")
+    stats_md += f"\nRegistered domains in both classes: {st['registered_domains_in_both_classes']}\n"
+    summary = ["", "## Computed summary (generated from the numbers above, no hand-written claims)", ""]
+    for key, r in results.items():
+        if "holdout" in r and key != "A baseline" and "A baseline" in results:
+            h = r["holdout"]
+            summary.append(f"- {key}: PR-AUC {h['pr_auc']:.4f} ({h['pr_auc'] - base['pr_auc']:+.4f} vs A), "
+                           f"recall@1%FPR {h[R_KEY]:.4f} ({h[R_KEY] - base[R_KEY]:+.4f} vs A); top feature "
+                           f"{r['top5_permutation_importance_holdout_AP_drop'][0][0]}")
+    summary.append(f"- A baseline top feature: {results['A baseline']['top5_permutation_importance_holdout_AP_drop'][0][0]}")
+    summary.append(f"- Hold-out phishing URLs: {int(y[test_idx].sum())}; one URL moves recall by "
+                   f"{1 / max(int(y[test_idx].sum()), 1):.4f}, so small differences are noise. Single seed and split.")
     report = (f"# {args.title}\n\n"
+              "Regenerate this whole folder (report.md, results.json, data_stats.json) with one command:\n\n"
+              f"    {REGEN_CMD}\n\n"
+              "(needs data/urls.csv from build_dataset.py; experiments default to A, D and E; "
+              f"seed {SEED}, {N_TREES} trees, permutation importance on {PI_SAMPLE} hold-out rows x {PI_REPEATS} repeats)\n\n"
               f"Hold-out has {int(y[test_idx].sum())} phishing URLs (dev pools {int(y[dev_idx].sum())}).\n"
-              + stats_md + "\n" + table + "\n" + "\n".join(detail) + "\n")
+              + stats_md + "\n" + table + "\n" + "\n".join(detail) + "\n" + "\n".join(summary) + "\n")
     (OUT / "report.md").write_text(report, encoding="utf-8")
     print("\n" + table + "\n" + "\n".join(detail))
 
