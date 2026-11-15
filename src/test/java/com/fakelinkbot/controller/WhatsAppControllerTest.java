@@ -87,7 +87,7 @@ class WhatsAppControllerTest {
                         .param("From", params.get("From"))
                         .param("MessageSid", params.get("MessageSid")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("SAFE")));
+                .andExpect(content().string(containsString("No red flags found")));
     }
 
     @Test

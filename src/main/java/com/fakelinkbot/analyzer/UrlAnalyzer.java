@@ -82,7 +82,7 @@ public class UrlAnalyzer {
             java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,3}){3}$");
 
     /** Extracts the lower-cased host from a URL, tolerating a missing scheme. Null if none. */
-    static String extractHost(String url) {
+    public static String extractHost(String url) {
         if (url == null) return null;
         String u = url.trim();
         if (!u.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) u = "http://" + u;
@@ -113,7 +113,7 @@ public class UrlAnalyzer {
     }
 
     /** Registered domain (eTLD+1) of a host, or the host itself if it has no public suffix. */
-    static String registeredDomain(String host) {
+    public static String registeredDomain(String host) {
         try {
             return com.google.common.net.InternetDomainName.from(host).topPrivateDomain().toString();
         } catch (IllegalArgumentException | IllegalStateException e) {

@@ -15,6 +15,10 @@ public class NlpService {
 
     private final UrlAnalyzer urlAnalyzer = new UrlAnalyzer();
     private final RiskScorer  riskScorer  = new RiskScorer();
+    private SafeHttpClient safeHttpClient = new SafeHttpClient();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PhishingFeedService feedService;
 
     /** Base URL of the FastAPI scoring service (ml_service/app.py). */
     @org.springframework.beans.factory.annotation.Value("${ml.service.url:http://localhost:8001}")
@@ -23,55 +27,104 @@ public class NlpService {
     @org.springframework.beans.factory.annotation.Value("${ml.service.timeout-ms:3000}")
     private int mlTimeoutMs = 3000;
 
+    void setSafeHttpClient(SafeHttpClient client) { this.safeHttpClient = client; }
+    void setFeedService(PhishingFeedService svc) { this.feedService = svc; }
+
     // ── Main analyze method — uses BOTH engines ──
     public AnalysisResult analyze(String message) {
         try {
             String url = extractUrl(message);
 
             if (url == null) {
-                return buildResult("SAFE", 0, "Java Analyzer", new ArrayList<>());
+                return buildResult("No red flags found", 0, "Java Analyzer", new ArrayList<>());
             }
 
-            // Rule engine result
-            StringBuilder reasons = new StringBuilder();
-            int ruleScore = urlAnalyzer.analyze(url, reasons);
+            // Follow redirect chain
+            SafeHttpClient.Result chainResult = safeHttpClient.follow(url);
+            System.out.println("Redirect chain: " + chainResult.getChain());
 
-            // ML engine result
-            AnalysisResult mlResult = callMlService(url);
-
-            // Take the HIGHER risk score (safer for user)
-            int finalScore    = ruleScore;
-            String analyzedBy = "Java Rule Engine (ML check unavailable)";
-            boolean mlUsed = mlResult != null;
-
-            if (mlResult != null) {
-                if (mlResult.getScore() > ruleScore) {
-                    finalScore = mlResult.getScore();
-                }
-                // Only claim the ML engine when it actually returned a verdict
-                analyzedBy = "Java + Python ML";
-            }
             List<String> reasonList = new ArrayList<>();
-            for (String line : reasons.toString().split("\n")) {
-                if (!line.trim().isEmpty()) reasonList.add(line.trim());
+            if (chainResult.getChain().size() > 1) {
+                reasonList.add("Redirect chain: " + chainResult.chainSummary(3));
             }
-            if (mlUsed) {
-                for (String r : mlResult.getReasons()) reasonList.add("ML: " + r);
-            } else {
-                reasonList.add("ML check unavailable - verdict is based on rule engine only");
+            if (chainResult.isRejected()) {
+                reasonList.add("Redirect chain blocked: " + chainResult.getRejectionReason());
             }
 
-            return buildResult(
-                    riskScorer.getLevel(finalScore),
-                    finalScore,
-                    analyzedBy,
-                    reasonList
-            );
+            // Blocklist check — any URL in the chain hits a known phishing domain → DANGEROUS, skip ML
+            if (feedService != null) {
+                for (String chainUrl : chainResult.getChain()) {
+                    String host = UrlAnalyzer.extractHost(chainUrl);
+                    if (host != null) {
+                        String rd = UrlAnalyzer.registeredDomain(host);
+                        if (feedService.isKnownPhishing(rd)) {
+                            reasonList.add("Domain found in phishing feed");
+                            if (chainResult.getChain().size() > 1) {
+                                reasonList.add(0, "Redirect chain: " + chainResult.chainSummary(3));
+                            }
+                            return buildResult("DANGEROUS", 95, "Phishing Feed", reasonList);
+                        }
+                    }
+                }
+            }
+
+            // Score the input URL
+            AnalysisResult inputResult = scoreUrl(url);
+
+            // If the final URL differs, score it too and take the worse
+            String finalUrl = chainResult.getFinalUrl();
+            AnalysisResult bestResult = inputResult;
+            if (!chainResult.isRejected() && !finalUrl.equals(url)) {
+                AnalysisResult finalResult = scoreUrl(finalUrl);
+                if (finalResult.getScore() > inputResult.getScore()) {
+                    bestResult = finalResult;
+                }
+            }
+
+            // If chain was rejected, bump to at least SUSPICIOUS
+            if (chainResult.isRejected() && bestResult.getScore() < 35) {
+                bestResult.setScore(50);
+                bestResult.setLevel("SUSPICIOUS");
+            }
+
+            reasonList.addAll(bestResult.getReasons());
+            bestResult.setReasons(reasonList);
+            relabelSafe(bestResult);
+            return bestResult;
 
         } catch (Exception e) {
             e.printStackTrace();
-            return buildResult("SAFE", 0, "Java Analyzer", new ArrayList<>());
+            return buildResult("No red flags found", 0, "Java Analyzer", new ArrayList<>());
         }
+    }
+
+    AnalysisResult scoreUrl(String url) {
+        StringBuilder reasons = new StringBuilder();
+        int ruleScore = urlAnalyzer.analyze(url, reasons);
+
+        AnalysisResult mlResult = callMlService(url);
+
+        int finalScore = ruleScore;
+        String analyzedBy = "Java Rule Engine (ML check unavailable)";
+        boolean mlUsed = mlResult != null;
+
+        if (mlResult != null) {
+            if (mlResult.getScore() > ruleScore) {
+                finalScore = mlResult.getScore();
+            }
+            analyzedBy = "Java + Python ML";
+        }
+        List<String> reasonList = new ArrayList<>();
+        for (String line : reasons.toString().split("\n")) {
+            if (!line.trim().isEmpty()) reasonList.add(line.trim());
+        }
+        if (mlUsed) {
+            for (String r : mlResult.getReasons()) reasonList.add("ML: " + r);
+        } else {
+            reasonList.add("ML check unavailable - verdict is based on rule engine only");
+        }
+
+        return buildResult(riskScorer.getLevel(finalScore), finalScore, analyzedBy, reasonList);
     }
 
     /**
@@ -173,6 +226,10 @@ public class NlpService {
 
         return null;
     }
+    private static void relabelSafe(AnalysisResult r) {
+        if ("SAFE".equals(r.getLevel())) r.setLevel("No red flags found");
+    }
+
     // ── Helper ──
     private AnalysisResult buildResult(String level, int score,
                                        String analyzedBy, List<String> reasons) {

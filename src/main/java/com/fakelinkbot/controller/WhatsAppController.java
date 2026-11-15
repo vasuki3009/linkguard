@@ -121,12 +121,7 @@ public class WhatsAppController {
     private String buildReply(AnalysisResult result, String url) {
         String level = result.getLevel();
         StringBuilder sb = new StringBuilder();
-        if ("SAFE".equals(level)) {
-            sb.append("Link looks SAFE\n\nURL: ").append(url)
-              .append("\nScore: ").append(result.getScore()).append("/100")
-              .append("\nEngine: ").append(result.getAnalyzedBy())
-              .append("\n\nSafe to open!");
-        } else {
+        if ("DANGEROUS".equals(level) || "SUSPICIOUS".equals(level)) {
             sb.append("DANGEROUS".equals(level) ? "DANGEROUS LINK DETECTED!\n\n" : "SUSPICIOUS LINK\n\n");
             sb.append("URL: ").append(url)
               .append("\nRisk Score: ").append(result.getScore()).append("/100\n\nReasons:\n");
@@ -135,6 +130,10 @@ public class WhatsAppController {
             }
             sb.append("DANGEROUS".equals(level) ? "\nDO NOT CLICK THIS LINK!" : "\nProceed with caution!");
             sb.append("\nEngine: ").append(result.getAnalyzedBy());
+        } else {
+            sb.append("No red flags found\n\nURL: ").append(url)
+              .append("\nScore: ").append(result.getScore()).append("/100")
+              .append("\nEngine: ").append(result.getAnalyzedBy());
         }
         return sb.toString();
     }

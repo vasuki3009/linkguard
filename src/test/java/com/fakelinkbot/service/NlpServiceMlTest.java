@@ -32,6 +32,13 @@ class NlpServiceMlTest {
         service = new NlpService();
         ReflectionTestUtils.setField(service, "mlServiceUrl", "http://127.0.0.1:" + server.getAddress().getPort());
         ReflectionTestUtils.setField(service, "mlTimeoutMs", 400);
+        // Inject a no-op SafeHttpClient so tests don't make real HTTP calls for redirects
+        service.setSafeHttpClient(new SafeHttpClient() {
+            @Override
+            public Result follow(String url) {
+                return Result.ok(java.util.List.of(url), url);
+            }
+        });
     }
 
     @AfterEach
@@ -83,7 +90,7 @@ class NlpServiceMlTest {
     void ok200SafeTierKeepsRuleVerdictConsistent() {
         respond(200, "{\"score\":0.01,\"tier\":\"SAFE\",\"model_version\":\"v2\",\"top_reasons\":[]}", 0);
         AnalysisResult r = service.analyze(MSG);
-        assertEquals("SAFE", r.getLevel());
+        assertEquals("No red flags found", r.getLevel());
         assertEquals("Java + Python ML", r.getAnalyzedBy());
     }
 
