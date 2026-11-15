@@ -7,3 +7,8 @@ target/
 
 # dataset must not be committed
 data/
+
+# trained model artifacts (regenerate with train_v2.py / train_controls.py)
+*.joblib
+*.pkl
+*.onnx

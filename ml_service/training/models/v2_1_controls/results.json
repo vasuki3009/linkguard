@@ -1,0 +1,117 @@
+{
+  "split": "GroupShuffleSplit 80/20 by registered_domain + StratifiedGroupKFold(5) on dev",
+  "model": "isotonic-calibrated RandomForest(300)",
+  "seed": 42,
+  "holdout_phishing": 1557,
+  "results": {
+    "A baseline": {
+      "n_features": 22,
+      "cv_oof": {
+        "roc_auc": 0.9399189372985743,
+        "pr_auc": 0.9106412094667206,
+        "recall_at_1pct_fpr": 0.6866366599410213
+      },
+      "holdout": {
+        "roc_auc": 0.9438817644818442,
+        "pr_auc": 0.9084131095516409,
+        "recall_at_1pct_fpr": 0.7084136159280668
+      },
+      "top5_permutation_importance_holdout_AP_drop": [
+        [
+          "path_length",
+          0.20595723915751263
+        ],
+        [
+          "path_depth",
+          0.06610446224435684
+        ],
+        [
+          "tld_risk",
+          0.04016551578820282
+        ],
+        [
+          "url_length",
+          0.03290149174004897
+        ],
+        [
+          "subdomain_count",
+          0.03067588234298685
+        ]
+      ]
+    },
+    "D host-only+no-scheme": {
+      "n_features": 21,
+      "cv_oof": {
+        "roc_auc": 0.776602597563447,
+        "pr_auc": 0.6087228510714239,
+        "recall_at_1pct_fpr": 0.14356666149309327
+      },
+      "holdout": {
+        "roc_auc": 0.7833823809555518,
+        "pr_auc": 0.5895641962467261,
+        "recall_at_1pct_fpr": 0.16313423249839434
+      },
+      "top5_permutation_importance_holdout_AP_drop": [
+        [
+          "tld_risk",
+          0.09220977104203962
+        ],
+        [
+          "num_dots",
+          0.07507661532545257
+        ],
+        [
+          "host_length",
+          0.06210556024465591
+        ],
+        [
+          "url_length",
+          0.05805968059566563
+        ],
+        [
+          "subdomain_count",
+          0.05575942926147687
+        ]
+      ]
+    },
+    "E path-matched benign": {
+      "n_features": 22,
+      "cv_oof": {
+        "roc_auc": 0.8251547013220901,
+        "pr_auc": 0.7076909174498345,
+        "recall_at_1pct_fpr": 0.2776656836877231
+      },
+      "holdout": {
+        "roc_auc": 0.8385189459089532,
+        "pr_auc": 0.6938874277980092,
+        "recall_at_1pct_fpr": 0.29672447013487474
+      },
+      "top5_permutation_importance_holdout_AP_drop": [
+        [
+          "suspicious_keyword_count",
+          0.18499508315106017
+        ],
+        [
+          "host_length",
+          0.09884253652129976
+        ],
+        [
+          "tld_risk",
+          0.07041943171993564
+        ],
+        [
+          "subdomain_count",
+          0.0674128090213521
+        ],
+        [
+          "host_entropy",
+          0.02797848706369388
+        ]
+      ]
+    },
+    "cross-source (OpenPhish->URLhaus)": {
+      "status": "SKIPPED",
+      "reason": "needs >= 200 phishing domains in BOTH openphish and urlhaus; data has phishing domains per source = {'openphish': 55, 'phishingdb': 6231}. URLhaus download failed (HTTP 410), see build_dataset.py --urlhaus-file."
+    }
+  }
+}

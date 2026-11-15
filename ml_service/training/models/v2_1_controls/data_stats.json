@@ -1,0 +1,110 @@
+{
+  "phishing": {
+    "rows": 8000,
+    "rows_per_source": {
+      "phishingdb": 7938,
+      "openphish": 62
+    },
+    "unique_registered_domains": 6286,
+    "fraction_with_subdomain": 0.4522,
+    "fraction_https": 0.7401,
+    "fraction_with_path_or_query": 0.7866,
+    "top10_registered_domains": [
+      [
+        "fleek.co",
+        20
+      ],
+      [
+        "justns.ru",
+        20
+      ],
+      [
+        "qwo231sdx.club",
+        20
+      ],
+      [
+        "mybluehost.me",
+        20
+      ],
+      [
+        "weeblysite.com",
+        20
+      ],
+      [
+        "gitbook.io",
+        20
+      ],
+      [
+        "codeanyapp.com",
+        20
+      ],
+      [
+        "godaddysites.com",
+        20
+      ],
+      [
+        "webcindario.com",
+        20
+      ],
+      [
+        "buyvenoms.com",
+        20
+      ]
+    ]
+  },
+  "benign": {
+    "rows": 22453,
+    "rows_per_source": {
+      "umbrella": 13999,
+      "tranco": 7936,
+      "umbrella_hosting": 518
+    },
+    "unique_registered_domains": 14691,
+    "fraction_with_subdomain": 0.4895,
+    "fraction_https": 0.8012,
+    "fraction_with_path_or_query": 0.3999,
+    "top10_registered_domains": [
+      [
+        "googlevideo.com",
+        633
+      ],
+      [
+        "ezviz7.com",
+        255
+      ],
+      [
+        "fbcdn.net",
+        218
+      ],
+      [
+        "office.net",
+        180
+      ],
+      [
+        "gvt1.com",
+        171
+      ],
+      [
+        "hicloudcam.com",
+        136
+      ],
+      [
+        "webex.com",
+        116
+      ],
+      [
+        "23.in-addr.arpa",
+        112
+      ],
+      [
+        "2.ip6.arpa",
+        106
+      ],
+      [
+        "icloud.com",
+        105
+      ]
+    ]
+  },
+  "registered_domains_in_both_classes": 36
+}
