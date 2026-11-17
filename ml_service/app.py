@@ -48,7 +48,11 @@ class ModelUnavailable(Exception):
 
 @lru_cache(maxsize=1)
 def _load(path):
-    return joblib.load(path)
+    bundle = joblib.load(path)
+    model = bundle.get("model")
+    if model is not None and hasattr(model, "n_jobs"):
+        model.n_jobs = 1
+    return bundle
 
 
 def get_bundle():
