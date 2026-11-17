@@ -3,6 +3,8 @@ package com.fakelinkbot.service;
 import com.fakelinkbot.analyzer.RiskScorer;
 import com.fakelinkbot.analyzer.UrlAnalyzer;
 import com.fakelinkbot.model.AnalysisResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -13,12 +15,16 @@ import java.util.regex.Pattern;
 @Service
 public class NlpService {
 
+    private static final Logger log = LoggerFactory.getLogger(NlpService.class);
     private final UrlAnalyzer urlAnalyzer = new UrlAnalyzer();
     private final RiskScorer  riskScorer  = new RiskScorer();
     private SafeHttpClient safeHttpClient = new SafeHttpClient();
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PhishingFeedService feedService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TrancoAllowlist trancoAllowlist;
 
     /** Base URL of the FastAPI scoring service (ml_service/app.py). */
     @org.springframework.beans.factory.annotation.Value("${ml.service.url:http://localhost:8001}")
@@ -29,6 +35,7 @@ public class NlpService {
 
     void setSafeHttpClient(SafeHttpClient client) { this.safeHttpClient = client; }
     void setFeedService(PhishingFeedService svc) { this.feedService = svc; }
+    void setTrancoAllowlist(TrancoAllowlist list) { this.trancoAllowlist = list; }
 
     // ── Main analyze method — uses BOTH engines ──
     public AnalysisResult analyze(String message) {
@@ -39,7 +46,29 @@ public class NlpService {
                 return buildResult("No red flags found", 0, "Java Analyzer", new ArrayList<>());
             }
 
-            // Follow redirect chain
+            // Blocklist check on input URL (before any network I/O)
+            String inputHost = UrlAnalyzer.extractHost(url);
+            String inputRd = inputHost != null ? UrlAnalyzer.registeredDomain(inputHost) : null;
+            if (feedService != null && inputRd != null && feedService.isKnownPhishing(inputRd)) {
+                return buildResult("DANGEROUS", 95, "Phishing Feed",
+                        new ArrayList<>(List.of("Domain found in phishing feed")));
+            }
+
+            // Tranco top-10K allowlist: trusted domains skip redirect chain, rules, and ML
+            if (trancoAllowlist != null && inputRd != null) {
+                boolean trusted = trancoAllowlist.isTrusted(inputRd);
+                log.info("VERDICT_DEBUG: registeredDomain={} isTrusted={} trancoSize={}", inputRd, trusted, trancoAllowlist.size());
+                if (trusted) {
+                    log.info("VERDICT_DEBUG: short-circuiting to 'No red flags found' via Tranco allowlist");
+                    return buildResult("No red flags found", 0, "Tranco Allowlist", new ArrayList<>());
+                } else {
+                    log.info("VERDICT_DEBUG: domain not trusted reason='{}', next check → redirect chain + rules+ML", trancoAllowlist.rejectReason(inputRd));
+                }
+            } else if (trancoAllowlist == null) {
+                log.info("VERDICT_DEBUG: trancoAllowlist is null, skipping Tranco check");
+            }
+
+            // Follow redirect chain (only for untrusted domains)
             SafeHttpClient.Result chainResult = safeHttpClient.follow(url);
             System.out.println("Redirect chain: " + chainResult.getChain());
 
@@ -51,7 +80,7 @@ public class NlpService {
                 reasonList.add("Redirect chain blocked: " + chainResult.getRejectionReason());
             }
 
-            // Blocklist check — any URL in the chain hits a known phishing domain → DANGEROUS, skip ML
+            // Blocklist check on redirect chain destinations
             if (feedService != null) {
                 for (String chainUrl : chainResult.getChain()) {
                     String host = UrlAnalyzer.extractHost(chainUrl);

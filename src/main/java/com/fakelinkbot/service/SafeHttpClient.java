@@ -62,13 +62,11 @@ public class SafeHttpClient {
                 return Result.rejected(chain, current, "DNS resolution failed: " + host);
             }
 
-            // Build request to the resolved IP with Host header
             URI ipUri = buildIpUri(uri, resolved);
             HttpRequest request;
             try {
                 request = HttpRequest.newBuilder()
                         .uri(ipUri)
-                        .header("Host", hostHeader(uri))
                         .timeout(READ_TIMEOUT)
                         .method("GET", HttpRequest.BodyPublishers.noBody())
                         .build();
@@ -160,15 +158,6 @@ public class SafeHttpClient {
         String path = original.getRawPath() == null ? "" : original.getRawPath();
         String query = original.getRawQuery() == null ? "" : "?" + original.getRawQuery();
         return URI.create(original.getScheme() + "://" + ipStr + portPart + path + query);
-    }
-
-    private String hostHeader(URI uri) {
-        int port = uri.getPort();
-        if (port == -1 || (uri.getScheme().equalsIgnoreCase("http") && port == 80)
-                || (uri.getScheme().equalsIgnoreCase("https") && port == 443)) {
-            return uri.getHost();
-        }
-        return uri.getHost() + ":" + port;
     }
 
     public static class Result {

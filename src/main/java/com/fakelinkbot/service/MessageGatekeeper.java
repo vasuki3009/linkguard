@@ -15,7 +15,7 @@ public class MessageGatekeeper {
     private static final int RATE_LIMIT = 10;
 
     private final Cache<String, Boolean> dedup = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(10))
+            .expireAfterWrite(Duration.ofSeconds(30))
             .maximumSize(50_000)
             .build();
 

@@ -5,6 +5,9 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,10 +21,32 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class PhishingFeedService {
 
+    private static final Logger log = LoggerFactory.getLogger(PhishingFeedService.class);
+
     private static final String OPENPHISH_URL = "https://openphish.com/feed.txt";
     private static final String PHISHINGDB_URL =
             "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-links-ACTIVE.txt";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    private static final Set<String> DOMAIN_ALLOWLIST = Set.of(
+            "google.com", "youtube.com", "facebook.com", "twitter.com",
+            "instagram.com", "linkedin.com", "microsoft.com", "apple.com",
+            "amazon.com", "wikipedia.org", "github.com", "stackoverflow.com",
+            "netflix.com", "reddit.com", "whatsapp.com", "yahoo.com",
+            "bing.com", "zoom.us", "office.com", "live.com", "outlook.com",
+            "microsoftonline.com", "googleapis.com", "gstatic.com",
+            "cloudflare.com", "akamaized.net", "amazonaws.com",
+            "fbcdn.net", "googlevideo.com", "doubleclick.net",
+            "googleusercontent.com", "ytimg.com", "twimg.com",
+            "pinterest.com", "tumblr.com", "wordpress.com", "blogger.com",
+            "medium.com", "quora.com", "ebay.com", "paypal.com",
+            "spotify.com", "twitch.tv", "discord.com", "slack.com",
+            "dropbox.com", "icloud.com", "adobe.com", "oracle.com",
+            "salesforce.com", "shopify.com", "stripe.com", "github.io",
+            "gitlab.com", "bitbucket.org", "npmjs.com", "docker.com",
+            "cloudfront.net", "azurewebsites.net", "herokuapp.com",
+            "wordpress.org", "w3.org", "mozilla.org", "apache.org"
+    );
 
     private final Set<String> domains = ConcurrentHashMap.newKeySet();
     private volatile Instant lastUpdated;
@@ -78,6 +103,10 @@ public class PhishingFeedService {
                 String host = UrlAnalyzer.extractHost(line);
                 if (host != null) {
                     String rd = UrlAnalyzer.registeredDomain(host);
+                    if (DOMAIN_ALLOWLIST.contains(rd)) {
+                        log.warn("Allowlisted domain {} found in phishing feed, skipping (URL: {})", rd, line);
+                        continue;
+                    }
                     target.add(rd);
                     count++;
                 }

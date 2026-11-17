@@ -24,6 +24,12 @@ class PhishingFeedServiceTest {
             + "\n"
             + "https://another-phish.ml/claim\n";
 
+    private static final String FEED_WITH_ALLOWLISTED =
+            "https://google.com/phish\n"
+            + "https://evil-bank.tk/login\n"
+            + "https://facebook.com/fake\n"
+            + "https://real-phish.xyz/steal\n";
+
     @BeforeAll
     static void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -31,6 +37,13 @@ class PhishingFeedServiceTest {
 
         server.createContext("/feed.txt", ex -> {
             byte[] body = FEED_BODY.getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.getResponseBody().close();
+        });
+
+        server.createContext("/feed-allowlist.txt", ex -> {
+            byte[] body = FEED_WITH_ALLOWLISTED.getBytes(StandardCharsets.UTF_8);
             ex.sendResponseHeaders(200, body.length);
             ex.getResponseBody().write(body);
             ex.getResponseBody().close();
@@ -129,6 +142,24 @@ class PhishingFeedServiceTest {
         assertTrue(svc.isKnownPhishing("evil-bank.tk"));
         assertFalse(svc.isKnownPhishing("google.com"));
         assertFalse(svc.isKnownPhishing(null));
+    }
+
+    @Test
+    void allowlistedDomainsAreSkipped() throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        PhishingFeedService svc = new PhishingFeedService(client);
+
+        java.lang.reflect.Method m = PhishingFeedService.class.getDeclaredMethod("loadFeed", String.class, java.util.Set.class);
+        m.setAccessible(true);
+        java.util.Set<String> domains = new java.util.HashSet<>();
+        boolean ok = (boolean) m.invoke(svc, "http://127.0.0.1:" + port + "/feed-allowlist.txt", domains);
+
+        assertTrue(ok);
+        assertTrue(domains.contains("evil-bank.tk"));
+        assertTrue(domains.contains("real-phish.xyz"));
+        assertFalse(domains.contains("google.com"), "google.com should be allowlisted");
+        assertFalse(domains.contains("facebook.com"), "facebook.com should be allowlisted");
+        assertEquals(2, domains.size());
     }
 
     @Test

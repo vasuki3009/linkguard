@@ -52,7 +52,7 @@ public class TelegramController {
 
             // Dedup by update_id
             Object updateId = update.get("update_id");
-            if (updateId != null && gatekeeper.isDuplicate("tg:" + updateId)) {
+            if (updateId != null && gatekeeper.isDuplicate("tg:msg:" + updateId)) {
                 return ResponseEntity.ok("");
             }
 
@@ -81,10 +81,20 @@ public class TelegramController {
             List<String> reasons = nlpResult.getReasons();
 
             String level = nlpResult.getLevel();
-            String emoji = "DANGEROUS".equals(level) ? "!" : "SUSPICIOUS".equals(level) ? "?" : "";
+            boolean noRedFlags = level != null && level.contains("No red flags");
+            boolean dangerous = "DANGEROUS".equals(level);
+
+            String header;
+            if (noRedFlags) {
+                header = "NO RED FLAGS FOUND";
+            } else if (dangerous) {
+                header = "DANGEROUS LINK DETECTED";
+            } else {
+                header = "SUSPICIOUS LINK";
+            }
 
             StringBuilder reply = new StringBuilder();
-            reply.append("Link Analysis\n\n");
+            reply.append(header).append("\n\n");
             reply.append("URL: ").append(url).append("\n");
             reply.append("Verdict: ").append(level).append("\n");
             reply.append("Risk score: ").append(nlpResult.getScore()).append("/100\n");
@@ -95,6 +105,15 @@ public class TelegramController {
                 for (String r : reasons) {
                     reply.append("- ").append(r).append("\n");
                 }
+                reply.append("\n");
+            }
+
+            if (noRedFlags) {
+                reply.append("This link appears safe.");
+            } else if (dangerous) {
+                reply.append("Do NOT click this link!");
+            } else {
+                reply.append("Proceed with caution!");
             }
 
             sendMessage(chatId, reply.toString());
@@ -130,3 +149,4 @@ public class TelegramController {
         return message;
     }
 }
+

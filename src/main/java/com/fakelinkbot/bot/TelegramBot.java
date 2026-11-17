@@ -70,27 +70,40 @@ public class TelegramBot extends TelegramLongPollingBot {
             System.out.println("🚨 Telegram alert pushed: " + result.getLevel());
 
             // Build reply message
-            String reply;
-            if ("SAFE".equals(result.getLevel())) {
-                reply = "✅ Link looks SAFE\n\n" +
-                        "🔗 URL: " + url + "\n" +
-                        "📊 Score: " + result.getScore() + "/100\n" +
-                        "🔍 Engine: " + result.getAnalyzedBy() + "\n\n" +
-                        "✅ Safe to open!";
-            } else if ("DANGEROUS".equals(result.getLevel())) {
-                reply = "🚨 DANGEROUS LINK DETECTED!\n\n" +
-                        "🔗 URL: " + url + "\n" +
-                        "📊 Risk Score: " + result.getScore() + "/100\n\n" +
-                        "🔍 Reasons:\n" + formatReasons(result.getReasons()) +
-                        "\n🛑 DO NOT CLICK THIS LINK!\n\n" +
-                        "🤖 Engine: " + result.getAnalyzedBy();
+            String level = result.getLevel();
+            boolean noRedFlags = level != null && level.contains("No red flags");
+            boolean dangerous = "DANGEROUS".equals(level);
+
+            String header;
+            if (noRedFlags) {
+                header = "NO RED FLAGS FOUND";
+            } else if (dangerous) {
+                header = "DANGEROUS LINK DETECTED";
             } else {
-                reply = "⚠️ SUSPICIOUS LINK\n\n" +
-                        "🔗 URL: " + url + "\n" +
-                        "📊 Risk Score: " + result.getScore() + "/100\n\n" +
-                        "🔍 Reasons:\n" + formatReasons(result.getReasons()) +
-                        "\n⚠️ Proceed with caution!\n\n" +
-                        "🤖 Engine: " + result.getAnalyzedBy();
+                header = "SUSPICIOUS LINK";
+            }
+
+            String reply;
+            if (noRedFlags) {
+                reply = header + "\n\n" +
+                        "URL: " + url + "\n" +
+                        "Score: " + result.getScore() + "/100\n" +
+                        "Engine: " + result.getAnalyzedBy() + "\n\n" +
+                        "Safe to open!";
+            } else if (dangerous) {
+                reply = header + "\n\n" +
+                        "URL: " + url + "\n" +
+                        "Risk Score: " + result.getScore() + "/100\n\n" +
+                        "Reasons:\n" + formatReasons(result.getReasons()) +
+                        "\nDO NOT CLICK THIS LINK!\n\n" +
+                        "Engine: " + result.getAnalyzedBy();
+            } else {
+                reply = header + "\n\n" +
+                        "URL: " + url + "\n" +
+                        "Risk Score: " + result.getScore() + "/100\n\n" +
+                        "Reasons:\n" + formatReasons(result.getReasons()) +
+                        "\nProceed with caution!\n\n" +
+                        "Engine: " + result.getAnalyzedBy();
             }
 
             sendReply(chatId, reply);
