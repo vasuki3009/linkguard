@@ -8,12 +8,20 @@ import csv
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app as service  # noqa: E402
 
 ORDER = {"SAFE": 0, "SUSPICIOUS": 1, "DANGEROUS": 2}
 CSV = Path(__file__).resolve().parent / "sanity_urls.csv"
+
+needs_model = pytest.mark.skipif(
+    not (service.MODEL_DIR / "model.joblib").exists(),
+    reason="model.joblib is a gitignored build artifact (regenerate with training/train_v2.py); "
+    "not present in a clean checkout such as CI",
+)
 
 
 def rows():
@@ -27,6 +35,7 @@ def test_sanity_set_has_both_kinds_and_about_sixty_urls():
     assert any(x["max_tier"] for x in r) and any(x["min_tier"] for x in r)
 
 
+@needs_model
 def test_real_world_sanity_urls():
     failures = []
     for row in rows():
@@ -41,6 +50,7 @@ def test_real_world_sanity_urls():
     assert not failures, f"{len(failures)} sanity URL(s) failed:\n" + "\n".join(failures)
 
 
+@needs_model
 def test_reasons_never_use_hidden_features():
     banned = ("URL length", "path length", "number of subdomain levels")
     for row in rows():
