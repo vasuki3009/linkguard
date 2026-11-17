@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkGuard — AI-Powered Phishing URL Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090d;
+    --bg-card: #0e1016;
+    --bg-card-2: #12151d;
+    --border: #1c2029;
+    --border-soft: #171a22;
+    --text: #eef0f3;
+    --text-dim: #8b909c;
+    --text-faint: #565b66;
+    --accent: #4f7cff;
+    --accent-soft: rgba(79,124,255,0.12);
+    --safe: #2bc48a;
+    --safe-soft: rgba(43,196,138,0.1);
+    --danger: #ef5466;
+    --danger-soft: rgba(239,84,102,0.1);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+  svg { display: block; }
+
+  /* Nav */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0; border-bottom: 1px solid var(--border-soft);
+    position: sticky; top: 0; background: rgba(8,9,13,0.85); backdrop-filter: blur(10px);
+    z-index: 10;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+  .logo-icon {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent-soft); border: 1px solid rgba(79,124,255,0.25);
+    display: flex; align-items: center; justify-content: center; color: var(--accent);
+  }
+  .nav-links { display: flex; gap: 32px; font-size: 14px; }
+  .nav-links a { color: var(--text-dim); text-decoration: none; transition: color .15s; font-weight: 500; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+
+  /* Hero */
+  .hero { padding: 100px 0 64px; text-align: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--text-faint); font-size: 13px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 28px;
+  }
+  .eyebrow::before, .eyebrow::after { content: ""; width: 20px; height: 1px; background: var(--border); }
+  .hero h1 {
+    font-size: clamp(34px, 5vw, 56px); font-weight: 800; letter-spacing: -0.03em;
+    line-height: 1.08; margin-bottom: 20px;
+  }
+  .hero h1 .accent { color: var(--accent); }
+  .hero p {
+    font-size: 18px; color: var(--text-dim); max-width: 580px; margin: 0 auto 40px; font-weight: 450;
+  }
+  .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 13px 24px; border-radius: 10px; font-weight: 600; font-size: 14.5px;
+    text-decoration: none; transition: all .15s; cursor: pointer; border: 1px solid transparent;
+  }
+  .btn-primary {
+    background: var(--accent); color: white;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 8px 20px rgba(79,124,255,0.25);
+  }
+  .btn-primary:hover { background: #3d6af0; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 10px 24px rgba(79,124,255,0.35); }
+  .btn-secondary {
+    background: var(--bg-card); color: var(--text); border-color: var(--border);
+  }
+  .btn-secondary:hover { background: var(--bg-card-2); border-color: #2a2f3b; }
+
+  /* Stats */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; margin: 64px 0;
+  }
+  .stat { background: var(--bg-card); padding: 26px 18px; text-align: center; border-right: 1px solid var(--border); }
+  .stat:last-child { border-right: none; }
+  .stat-num { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; font-family: 'JetBrains Mono', monospace; }
+  .stat-label { font-size: 12.5px; color: var(--text-dim); font-weight: 500; }
+
+  /* Section heading */
+  .section { padding: 64px 0; }
+  .section-head { margin-bottom: 40px; }
+  .section-head .tag { color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 10px; display: block; }
+  .section-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+  .section-head p { color: var(--text-dim); font-size: 15.5px; max-width: 560px; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .feature-card {
+    background: var(--bg-card); padding: 26px 24px;
+  }
+  .feature-icon {
+    width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    background: var(--bg-card-2); border: 1px solid var(--border); margin-bottom: 16px; color: var(--accent);
+  }
+  .feature-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.01em; }
+  .feature-card p { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; }
+
+  /* Demo */
+  .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .phone {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; position: relative;
+  }
+  .phone-label {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700;
+    padding: 5px 11px; border-radius: 100px; margin-bottom: 16px; letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .phone-label svg { width: 13px; height: 13px; }
+  .label-safe { background: var(--safe-soft); color: var(--safe); }
+  .label-danger { background: var(--danger-soft); color: var(--danger); }
+  .bubble {
+    background: var(--bg-card-2); border-radius: 12px; padding: 18px; font-size: 13.5px;
+    border: 1px solid var(--border); border-left: 2px solid var(--border);
+  }
+  .bubble.safe { border-left-color: var(--safe); }
+  .bubble.danger { border-left-color: var(--danger); }
+  .bubble-title { font-weight: 800; font-size: 13.5px; margin-bottom: 12px; letter-spacing: -0.01em; }
+  .bubble-title.safe { color: var(--safe); }
+  .bubble-title.danger { color: var(--danger); }
+  .bubble-row { color: var(--text-dim); margin-bottom: 5px; word-break: break-all; font-size: 12.5px; }
+  .bubble-row b { color: var(--text); font-weight: 600; }
+  .bubble-reasons { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .bubble-reasons div { color: var(--text-dim); font-size: 12px; margin-bottom: 5px; padding-left: 13px; position: relative; font-family: 'JetBrains Mono', monospace; }
+  .bubble-reasons div:before { content: "›"; position: absolute; left: 0; color: var(--text-faint); }
+  .bubble-footer { margin-top: 12px; font-weight: 700; font-size: 12.5px; letter-spacing: -0.01em; }
+  .bubble-footer.safe { color: var(--safe); }
+  .bubble-footer.danger { color: var(--danger); }
+
+  /* Architecture strip */
+  .arch-strip {
+    display: flex; align-items: center; gap: 0; flex-wrap: wrap;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 8px;
+  }
+  .arch-step {
+    flex: 1; min-width: 140px; background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 14px; font-size: 12.5px; font-weight: 600; color: var(--text);
+    display: flex; flex-direction: column; gap: 6px; margin: 4px;
+  }
+  .arch-step .num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); font-weight: 700; }
+  .arch-step .desc { color: var(--text-dim); font-size: 11.5px; font-weight: 450; }
+
+  /* Stack */
+  .stack-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stack-chip {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 16px; font-size: 13px; font-weight: 600; color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  footer {
+    text-align: center; padding: 56px 0 64px; color: var(--text-faint); font-size: 13px;
+    border-top: 1px solid var(--border-soft); margin-top: 32px;
+  }
+  footer a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  footer .foot-logo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; color: var(--text-dim); font-weight: 600; font-size: 14px; }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(2) { border-right: none; }
+    .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+    .features { grid-template-columns: 1fr; }
+    .demo-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    .hero { padding: 64px 0 48px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5V11C4 16.5 7.4 21.3 12 22.5C16.6 21.3 20 16.5 20 11V5L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12L11 14L15.5 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      LinkGuard
+    </div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#demo">Live Demo</a>
+      <a href="#how">Architecture</a>
+      <a href="#stack">Tech Stack</a>
+    </div>
+    <div class="nav-right">
+      <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:9px 18px;font-size:13.5px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.5L2.7 11.8c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.7c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.7 3.4c.8.5 1.4.2 1.7-.8l3-14.6c.3-1.3-.4-1.9-1-1.2z"/></svg>
+        Open Bot
+      </a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="eyebrow">Real-time URL Threat Analysis</div>
+    <h1>Stop phishing links<br><span class="accent">before anyone clicks.</span></h1>
+    <p>LinkGuard scores any URL in real time by combining a trained machine learning model, a live feed of 300K+ known-phishing domains, and SSRF-safe redirect tracing — delivered through Telegram.</p>
+    <div class="cta-row">
+      <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.5L2.7 11.8c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.7c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.7 3.4c.8.5 1.4.2 1.7-.8l3-14.6c.3-1.3-.4-1.9-1-1.2z"/></svg>
+        Open in Telegram
+      </a>
+      <a href="#demo" class="btn btn-secondary">View live demo</a>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num mono" style="color:var(--accent)">317K+</div><div class="stat-label">Phishing domains tracked</div></div>
+    <div class="stat"><div class="stat-num mono" style="color:var(--safe)">0.694</div><div class="stat-label">PR-AUC, domain-grouped eval</div></div>
+    <div class="stat"><div class="stat-num mono">&lt;2s</div><div class="stat-label">Average verdict latency</div></div>
+    <div class="stat"><div class="stat-num mono">5-hop</div><div class="stat-label">SSRF-safe redirect trace</div></div>
+  </div>
+
+  <section class="section" id="features">
+    <div class="section-head">
+      <span class="tag">Capabilities</span>
+      <h2>A layered detection pipeline</h2>
+      <p>Each layer is designed to fail safe — if one check is inconclusive, the next one runs before a verdict is returned.</p>
+    </div>
+    <div class="features">
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2a10 10 0 100 20 10 10 0 000-20z" stroke="currentColor" stroke-width="1.8"/><path d="M8 12l3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>Dual-engine scoring</h3>
+        <p>A deterministic Java rule engine — brand lookalike detection, TLD risk, keyword heuristics — scored alongside a calibrated Random Forest ML model, then reconciled into one verdict.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M13.5 2L4 14h7l-1.5 8L20 10h-7l1.5-8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>SSRF-safe redirect tracing</h3>
+        <p>Follows up to five redirect hops, resolving DNS and rejecting private, loopback, and link-local IPs at every hop — so the analysis service itself cannot be turned into an attack vector.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 11a9 9 0 0116 0M7 14a5 5 0 0110 0M12 18v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <h3>Live threat intelligence</h3>
+        <p>OpenPhish and Phishing.Database feeds refresh on a 6-hour cycle, matched on registrable domain (eTLD+1) — not naive substring matching that false-positives on subdomains.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4M7.8 4.2a9 9 0 018.4 0M20 11a8 8 0 11-16 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>Trusted domain allowlist</h3>
+        <p>Top-10K Tranco-ranked legitimate domains short-circuit directly to a safe verdict, cutting both false positives and response latency for everyday links.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 118 0v3" stroke="currentColor" stroke-width="1.8"/></svg>
+        </div>
+        <h3>Hardened webhooks</h3>
+        <p>Twilio request signature validation, Telegram secret-token checks using constant-time comparison, message deduplication, and per-user rate limiting on every inbound request.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 19V10M12 19V5M17 19v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <h3>Honest model evaluation</h3>
+        <p>Domain-grouped K-fold validation with path-matched controls to eliminate dataset artifacts — reported PR-AUC of 0.694, not an inflated same-domain figure.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="demo">
+    <div class="section-head">
+      <span class="tag">Live demo</span>
+      <h2>Two real verdicts, unedited</h2>
+      <p>Actual replies captured from the running bot.</p>
+    </div>
+    <div class="demo-grid">
+      <div class="phone">
+        <span class="phone-label label-safe">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/></svg>
+          Safe link
+        </span>
+        <div class="bubble safe">
+          <div class="bubble-title safe">NO RED FLAGS FOUND</div>
+          <div class="bubble-row"><b>URL</b> &nbsp;https://www.google.com/</div>
+          <div class="bubble-row"><b>Score</b> &nbsp;0/100</div>
+          <div class="bubble-row"><b>Engine</b> &nbsp;Tranco Allowlist</div>
+          <div class="bubble-footer safe">Safe to open.</div>
+        </div>
+      </div>
+      <div class="phone">
+        <span class="phone-label label-danger">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17h.01" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M10.3 3.9L2.5 17.5a1.5 1.5 0 001.3 2.3h16.4a1.5 1.5 0 001.3-2.3L13.7 3.9a1.5 1.5 0 00-2.6 0z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          Phishing link
+        </span>
+        <div class="bubble danger">
+          <div class="bubble-title danger">DANGEROUS LINK DETECTED</div>
+          <div class="bubble-row"><b>URL</b> &nbsp;paypa1-secure-login.xyz/verify?id=88</div>
+          <div class="bubble-row"><b>Score</b> &nbsp;100/100</div>
+          <div class="bubble-reasons">
+            <div>Number substitution detected (0 instead of o)</div>
+            <div>Brand impersonation detected</div>
+            <div>Suspicious TLD: .xyz</div>
+            <div>ML: domain ends in TLD often abused for phishing</div>
+          </div>
+          <div class="bubble-footer danger">Do not click this link.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="section-head">
+      <span class="tag">Pipeline</span>
+      <h2>How a verdict is reached</h2>
+    </div>
+    <div class="arch-strip">
+      <div class="arch-step"><span class="num">01</span>Message received<span class="desc">Telegram webhook, auth-verified</span></div>
+      <div class="arch-step"><span class="num">02</span>Blocklist check<span class="desc">Known phishing domains</span></div>
+      <div class="arch-step"><span class="num">03</span>Allowlist check<span class="desc">Tranco top-10K</span></div>
+      <div class="arch-step"><span class="num">04</span>Redirect trace<span class="desc">SSRF-safe, 5-hop max</span></div>
+      <div class="arch-step"><span class="num">05</span>Rules + ML scoring<span class="desc">Dual-engine analysis</span></div>
+      <div class="arch-step"><span class="num">06</span>Verdict returned<span class="desc">Under 2 seconds</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="stack">
+    <div class="section-head">
+      <span class="tag">Under the hood</span>
+      <h2>Built with production tooling</h2>
+    </div>
+    <div class="stack-row">
+      <div class="stack-chip">Spring Boot 3 / Java 21</div>
+      <div class="stack-chip">FastAPI</div>
+      <div class="stack-chip">scikit-learn · Random Forest</div>
+      <div class="stack-chip">Docker Compose</div>
+      <div class="stack-chip">GitHub Actions CI</div>
+      <div class="stack-chip">Twilio API</div>
+      <div class="stack-chip">Telegram Bot API</div>
+      <div class="stack-chip">Guava InternetDomainName</div>
+    </div>
+  </section>
+
+  <section class="hero" style="padding: 56px 0 72px;">
+    <h1 style="font-size: 30px;">Try it on a real link right now</h1>
+    <div class="cta-row" style="margin-top: 24px;">
+      <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.5L2.7 11.8c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.7c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.7 3.4c.8.5 1.4.2 1.7-.8l3-14.6c.3-1.3-.4-1.9-1-1.2z"/></svg>
+        Chat with LinkGuard
+      </a>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-logo">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5V11C4 16.5 7.4 21.3 12 22.5C16.6 21.3 20 16.5 20 11V5L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      LinkGuard
+    </div>
+    Phishing URL detection system · Spring Boot, FastAPI &amp; a calibrated Random Forest classifier<br>
+    <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener">@LinkGuardChat_bot</a>
+  </footer>
+</div>
+
+</body>
+</html>
