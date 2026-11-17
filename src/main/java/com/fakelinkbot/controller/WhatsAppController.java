@@ -30,7 +30,7 @@ public class WhatsAppController {
     @Autowired
     private MessageGatekeeper gatekeeper;
 
-    @Value("${twilio.auth.token}")
+    @Value("${twilio.auth.token:}")
     private String twilioAuthToken;
 
     @Value("${app.public-base-url:}")
