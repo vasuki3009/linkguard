@@ -8,3 +8,4 @@ requests==2.32.5
 scikit-learn==1.8.0
 tldextract==5.4.0
 uvicorn==0.41.0
+httpx2
