@@ -1,13 +1,16 @@
 # LinkGuard — real-time phishing URL detection on Telegram
 
-LinkGuard scans any URL a user sends and returns a verdict in under 2 seconds, combining a calibrated ML model, a live feed of 300K+ known-phishing domains, and SSRF-safe redirect tracing. No hosted backend yet — the bot itself is the live demo.
+LinkGuard scans any URL a user sends and returns a verdict in under 2 seconds, combining a calibrated ML model, a live feed of 300K+ known-phishing domains, and SSRF-safe redirect tracing.
 
 | | |
 |---|---|
 | **Try it** | **Telegram:** [@LinkGuardChat_bot](https://t.me/LinkGuardChat_bot) — send any link, get a verdict |
+| **Live** | [Landing page](https://linkguard-landing.vercel.app) · [Backend API](https://linkguard-backend-2qbc.onrender.com) |
 | **Stack** | Spring Boot 3 (Java 21) · FastAPI (Python) · scikit-learn Random Forest · Docker · Twilio |
 
 > Verdicts are automated heuristics and an ML model, not a guarantee. Always exercise judgment with unfamiliar links, especially ones asking for credentials or payment.
+
+![LinkGuard landing page](docs/screenshots/landing-hero.png)
 
 ## Contents
 
