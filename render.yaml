@@ -19,10 +19,7 @@ services:
     healthCheckPath: /actuator/health
     envVars:
       - key: ML_SERVICE_URL
-        fromService:
-          type: web
-          name: linkguard-ml
-          property: host
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TWILIO_ACCOUNT_SID
