@@ -25,5 +25,5 @@ RUN chown -R app:app /app
 USER app
 EXPOSE 8001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" || exit 1
-ENTRYPOINT ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8001"]
+  CMD curl -f http://localhost:${PORT:-8001}/health || exit 1
+CMD uvicorn app:app --host 0.0.0.0 --port ${PORT:-8001}
