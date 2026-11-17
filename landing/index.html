@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkGuard — phishing URL detection on Telegram</title>
+<meta name="description" content="Send any link to the LinkGuard Telegram bot and get a verdict in under 2 seconds. Combines ML, 317K+ known phishing domains, and SSRF-safe redirect tracing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0d12;
+  --surface: #111820;
+  --border: #1e2a38;
+  --text: #9ba8b9;
+  --text-strong: #e8edf4;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --danger: #ef4444;
+  --danger-dim: #7f1d1d;
+  --safe: #22c55e;
+  --safe-dim: #14532d;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --space-10: 80px;
+  --space-12: 96px;
+  --space-16: 128px;
+  --radius: 8px;
+  --max-w: 1120px;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+
+img { max-width: 100%; display: block; }
+
+/* --- NAV --- */
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: var(--space-2) var(--space-2);
+  background: rgba(10, 13, 18, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.nav-brand {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.nav-brand svg { flex-shrink: 0; }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.nav-links a {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 0.15s;
+}
+
+.nav-links a:hover { color: var(--text-strong); }
+
+.nav-cta {
+  background: var(--accent);
+  color: #fff !important;
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.nav-cta:hover { background: var(--accent-hover); color: #fff !important; }
+
+/* --- LAYOUT --- */
+.wrap {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 var(--space-2);
+}
+
+section { padding: var(--space-12) 0; }
+
+/* --- HERO --- */
+.hero {
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-10);
+  min-height: 90vh;
+  display: flex;
+  align-items: center;
+}
+
+.hero .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+.hero-text h1 {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--text-strong);
+  letter-spacing: -0.03em;
+  margin-bottom: var(--space-3);
+}
+
+.hero-text h1 .accent-line {
+  display: block;
+  color: var(--accent);
+}
+
+.hero-sub {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--text);
+  max-width: 480px;
+  margin-bottom: var(--space-5);
+}
+
+.hero-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-family: var(--sans);
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover { background: var(--accent-hover); color: #fff; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover { border-color: var(--text); }
+
+/* --- TELEGRAM MOCKUP --- */
+.tg-mockup {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-family: var(--sans);
+  max-width: 420px;
+  margin-left: auto;
+}
+
+.tg-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+}
+
+.tg-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.tg-header-info {
+  line-height: 1.3;
+}
+
+.tg-header-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.tg-header-status {
+  font-size: 0.75rem;
+  color: var(--text);
+}
+
+.tg-messages {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  position: relative;
+}
+
+.msg-time {
+  font-size: 0.625rem;
+  color: var(--text);
+  opacity: 0.6;
+  margin-top: 2px;
+  text-align: right;
+}
+
+.msg-user {
+  background: #1a3a5c;
+  color: var(--text-strong);
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.msg-bot {
+  background: rgba(255,255,255,0.05);
+  color: var(--text);
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+
+.msg-bot .verdict-header {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+
+.verdict-safe { color: var(--safe); }
+.verdict-danger { color: var(--danger); }
+
+.msg-bot .verdict-line {
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.msg-bot .verdict-line span {
+  color: var(--text);
+  opacity: 0.5;
+}
+
+.msg-typing {
+  align-self: flex-start;
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px;
+  border-bottom-left-radius: 4px;
+  padding: 10px 16px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.msg-typing .dot {
+  width: 6px;
+  height: 6px;
+  background: var(--text);
+  opacity: 0.4;
+  border-radius: 50%;
+  animation: typingPulse 1.4s ease-in-out infinite;
+}
+
+.msg-typing .dot:nth-child(2) { animation-delay: 0.2s; }
+.msg-typing .dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typingPulse {
+  0%, 60%, 100% { opacity: 0.2; transform: scale(1); }
+  30% { opacity: 0.6; transform: scale(1.15); }
+}
+
+/* --- STATS --- */
+.stats {
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.stats .wrap {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+}
+
+.stat {
+  text-align: center;
+}
+
+.stat-value {
+  font-family: var(--mono);
+  font-size: 1.75rem;
+  font-weight: 500;
+  color: var(--text-strong);
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 0.8125rem;
+  color: var(--text);
+  margin-top: 4px;
+}
+
+/* --- FEATURES --- */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.feature-card {
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.2s;
+}
+
+.feature-card:hover {
+  border-color: #2a3a4e;
+}
+
+.feature-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-2);
+  color: var(--accent);
+}
+
+.feature-card h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  margin-bottom: var(--space-1);
+}
+
+.feature-card p {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* --- SECTION HEADINGS --- */
+.section-heading {
+  margin-bottom: var(--space-6);
+  max-width: 560px;
+}
+
+.section-heading h2 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: var(--space-2);
+}
+
+.section-heading p {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* --- DEMO --- */
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.demo-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.demo-label {
+  padding: 12px 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+}
+
+.demo-label-safe { color: var(--safe); background: var(--safe-dim); border-color: rgba(34,197,94,0.15); }
+.demo-label-danger { color: var(--danger); background: var(--danger-dim); border-color: rgba(239,68,68,0.15); }
+
+.demo-body {
+  padding: 20px;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.demo-body .hl-safe { color: var(--safe); font-weight: 500; }
+.demo-body .hl-danger { color: var(--danger); font-weight: 500; }
+.demo-body .hl-dim { opacity: 0.5; }
+
+/* --- ARCHITECTURE --- */
+.arch-pipeline {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  -webkit-overflow-scrolling: touch;
+}
+
+.arch-step {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+}
+
+.arch-step::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  right: -50%;
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+}
+
+.arch-step:last-child::after { display: none; }
+
+.arch-dot {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  margin-bottom: var(--space-2);
+  position: relative;
+  z-index: 1;
+}
+
+.arch-step-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  margin-bottom: 4px;
+}
+
+.arch-step-desc {
+  font-size: 0.75rem;
+  color: var(--text);
+  max-width: 140px;
+}
+
+/* --- TECH STACK --- */
+.tech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-strong);
+  transition: border-color 0.15s;
+}
+
+.tech-chip:hover { border-color: #2a3a4e; }
+
+/* --- FINAL CTA --- */
+.final-cta {
+  text-align: center;
+  padding: var(--space-12) 0;
+}
+
+.final-cta h2 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-2);
+}
+
+.final-cta p {
+  font-size: 1.125rem;
+  color: var(--text);
+  margin-bottom: var(--space-5);
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* --- FOOTER --- */
+footer {
+  border-top: 1px solid var(--border);
+  padding: var(--space-5) 0;
+}
+
+footer .wrap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.footer-left {
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+
+.footer-links {
+  display: flex;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.footer-links a {
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+
+.footer-links a:hover { color: var(--text-strong); }
+
+/* --- SECTION REVEAL --- */
+.reveal {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.reveal.visible {
+  opacity: 1;
+}
+
+/* --- REDUCED MOTION --- */
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transition: none; }
+  .msg-typing .dot { animation: none; opacity: 0.4; }
+  html { scroll-behavior: auto; }
+}
+
+/* --- RESPONSIVE --- */
+@media (max-width: 1024px) {
+  .hero .wrap {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+
+  .tg-mockup {
+    margin-left: 0;
+    max-width: 100%;
+  }
+
+  .hero-text h1 { font-size: 2.75rem; }
+  .features-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 768px) {
+  :root { --space-12: 64px; --space-16: 96px; }
+
+  .hero { min-height: auto; padding-top: 96px; padding-bottom: var(--space-8); }
+  .hero-text h1 { font-size: 2.25rem; }
+  .hero-sub { font-size: 1rem; }
+
+  .stats .wrap { grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+  .stat-value { font-size: 1.375rem; }
+
+  .features-grid { grid-template-columns: 1fr; }
+  .demo-grid { grid-template-columns: 1fr; }
+
+  .final-cta h2 { font-size: 2rem; }
+
+  .nav-links { display: none; }
+
+  .arch-pipeline { gap: var(--space-2); }
+  .arch-step { min-width: 130px; }
+}
+
+@media (max-width: 480px) {
+  .wrap { padding: 0 var(--space-2); }
+  .hero-text h1 { font-size: 1.875rem; }
+  .hero-actions { flex-direction: column; }
+  .btn { width: 100%; justify-content: center; }
+  .stats .wrap { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect width="20" height="20" rx="4" fill="#3b82f6"/><path d="M5 10.5l3 3 7-7" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      LinkGuard
+    </div>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#demo">Demo</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#stack">Stack</a></li>
+      <li><a href="https://github.com/vasuki3009/linkguard" target="_blank" rel="noopener">GitHub</a></li>
+      <li><a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="nav-cta">Try the bot</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1>
+        Phishing detection
+        <span class="accent-line">inside the chat.</span>
+      </h1>
+      <p class="hero-sub">
+        Send any link to the LinkGuard Telegram bot. Get a verdict with specific reasons in under 2 seconds — ML model, 317K+ known phishing domains, and SSRF-safe redirect tracing.
+      </p>
+      <div class="hero-actions">
+        <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="btn btn-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.198 2.433a2.242 2.242 0 0 0-1.022.215l-16.5 7.5a2.25 2.25 0 0 0 .126 4.303l3.698 1.11v5.439a2.25 2.25 0 0 0 3.997 1.401l2.422-2.879 4.263 3.396a2.25 2.25 0 0 0 3.541-1.178l3.75-16.5a2.25 2.25 0 0 0-2.275-2.807z"/></svg>
+          Open in Telegram
+        </a>
+        <a href="#demo" class="btn btn-ghost">See a live verdict</a>
+      </div>
+    </div>
+
+    <!-- Telegram mockup -->
+    <div class="tg-mockup" role="img" aria-label="Telegram conversation with LinkGuard bot showing a safe and dangerous URL verdict">
+      <div class="tg-header">
+        <div class="tg-avatar">LG</div>
+        <div class="tg-header-info">
+          <div class="tg-header-name">LinkGuard Bot</div>
+          <div class="tg-header-status">bot &middot; online</div>
+        </div>
+      </div>
+      <div class="tg-messages" id="tg-messages">
+        <!-- Messages injected by JS for typing animation -->
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats -->
+<section class="stats reveal">
+  <div class="wrap">
+    <div class="stat">
+      <div class="stat-value">317K+</div>
+      <div class="stat-label">Phishing domains tracked</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">0.694</div>
+      <div class="stat-label">PR-AUC (honest eval)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">&lt;2s</div>
+      <div class="stat-label">Verdict latency</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">5-hop</div>
+      <div class="stat-label">Redirect tracing</div>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section id="features" class="reveal">
+  <div class="wrap">
+    <div class="section-heading">
+      <h2>How it protects you</h2>
+      <p>Every link goes through multiple layers of analysis before you get a verdict.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h3>Live threat intelligence</h3>
+        <p>OpenPhish and Phishing.Database feeds refresh every 6 hours, matched on registrable domain with eTLD+1 parsing.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r=".5"/></svg>
+        </div>
+        <h3>Dual-engine scoring</h3>
+        <p>A rule engine (brand lookalike detection, TLD risk, keyword matching) runs alongside a calibrated Random Forest classifier.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        </div>
+        <h3>SSRF-safe redirect tracing</h3>
+        <p>Follows up to 5 hops, resolving DNS and rejecting private IP ranges at every step — loopback, site-local, link-local, CGN.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <h3>Trusted domain allowlist</h3>
+        <p>Tranco top-10K legitimate domains short-circuit to a safe verdict, cutting false positives and latency.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3>Webhook security</h3>
+        <p>Twilio signature validation, Telegram secret-token header with constant-time comparison, per-user rate limiting.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <h3>Two channels</h3>
+        <p>Telegram bot (long polling) and Twilio WhatsApp/SMS webhook share the same analysis pipeline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Demo verdicts -->
+<section id="demo" class="reveal">
+  <div class="wrap">
+    <div class="section-heading">
+      <h2>What a verdict looks like</h2>
+      <p>Real output from the bot. The reasons list tells you exactly why a link was flagged.</p>
+    </div>
+    <div class="demo-grid">
+      <div class="demo-card">
+        <div class="demo-label demo-label-safe">Safe verdict</div>
+        <div class="demo-body"><span class="hl-safe">NO RED FLAGS FOUND</span>
+<span class="hl-dim">URL:</span> https://www.google.com/
+<span class="hl-dim">Score:</span> 0/100
+<span class="hl-dim">Engine:</span> Tranco Allowlist
+
+<span class="hl-safe">Safe to open.</span></div>
+      </div>
+      <div class="demo-card">
+        <div class="demo-label demo-label-danger">Dangerous verdict</div>
+        <div class="demo-body"><span class="hl-danger">DANGEROUS LINK DETECTED</span>
+<span class="hl-dim">URL:</span> paypa1-secure-login.xyz/verify?id=88
+<span class="hl-dim">Score:</span> 100/100
+
+<span class="hl-dim">Reasons:</span>
+  Redirect chain blocked: DNS resolution failed
+  Number substitution detected (0 instead of o)
+  Brand impersonation detected
+  Suspicious TLD: .xyz
+  Phishing keyword: verify
+  ML: domain ends in a TLD often abused for phishing
+
+<span class="hl-danger">Do not click this link!</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section id="architecture" class="reveal">
+  <div class="wrap">
+    <div class="section-heading">
+      <h2>How a URL is scored</h2>
+      <p>Six stages from message received to verdict returned.</p>
+    </div>
+    <div class="arch-pipeline">
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="arch-step-label">Receive</div>
+        <div class="arch-step-desc">Webhook auth, dedup, rate limit</div>
+      </div>
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </div>
+        <div class="arch-step-label">Extract</div>
+        <div class="arch-step-desc">Parse URL, resolve eTLD+1</div>
+      </div>
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="arch-step-label">Blocklist</div>
+        <div class="arch-step-desc">Check 317K+ known phishing domains</div>
+      </div>
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/></svg>
+        </div>
+        <div class="arch-step-label">Trace</div>
+        <div class="arch-step-desc">Follow redirects, SSRF-safe</div>
+      </div>
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <div class="arch-step-label">Score</div>
+        <div class="arch-step-desc">Rule engine + ML classifier</div>
+      </div>
+      <div class="arch-step">
+        <div class="arch-dot">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="arch-step-label">Verdict</div>
+        <div class="arch-step-desc">Reply with score + reasons</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Tech stack -->
+<section id="stack" class="reveal">
+  <div class="wrap">
+    <div class="section-heading">
+      <h2>Built with</h2>
+    </div>
+    <div class="tech-chips">
+      <span class="tech-chip">Java 21</span>
+      <span class="tech-chip">Spring Boot 3</span>
+      <span class="tech-chip">Python</span>
+      <span class="tech-chip">FastAPI</span>
+      <span class="tech-chip">scikit-learn</span>
+      <span class="tech-chip">Telegram Bot API</span>
+      <span class="tech-chip">Twilio</span>
+      <span class="tech-chip">Guava</span>
+      <span class="tech-chip">Caffeine</span>
+      <span class="tech-chip">Docker</span>
+      <span class="tech-chip">GitHub Actions</span>
+      <span class="tech-chip">JUnit 5</span>
+      <span class="tech-chip">pytest</span>
+    </div>
+  </div>
+</section>
+
+<!-- Final CTA -->
+<section class="final-cta reveal">
+  <div class="wrap">
+    <h2>Try it now</h2>
+    <p>Send any URL to @LinkGuardChat_bot on Telegram and see the verdict yourself.</p>
+    <div class="hero-actions" style="justify-content: center;">
+      <a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.198 2.433a2.242 2.242 0 0 0-1.022.215l-16.5 7.5a2.25 2.25 0 0 0 .126 4.303l3.698 1.11v5.439a2.25 2.25 0 0 0 3.997 1.401l2.422-2.879 4.263 3.396a2.25 2.25 0 0 0 3.541-1.178l3.75-16.5a2.25 2.25 0 0 0-2.275-2.807z"/></svg>
+        Open in Telegram
+      </a>
+      <a href="https://github.com/vasuki3009/linkguard" target="_blank" rel="noopener" class="btn btn-ghost">View on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="wrap">
+    <div class="footer-left">LinkGuard &copy; 2026</div>
+    <ul class="footer-links">
+      <li><a href="https://github.com/vasuki3009/linkguard" target="_blank" rel="noopener">GitHub</a></li>
+      <li><a href="https://t.me/LinkGuardChat_bot" target="_blank" rel="noopener">Telegram Bot</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+// Intersection Observer for section reveals
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Telegram mockup typing animation
+(function() {
+  const container = document.getElementById('tg-messages');
+  if (!container) return;
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const conversation = [
+    { type: 'user', text: 'https://www.google.com/', time: '14:32' },
+    { type: 'bot', time: '14:32', verdict: {
+      header: 'NO RED FLAGS FOUND', cls: 'verdict-safe',
+      lines: ['URL: https://www.google.com/', 'Score: 0/100', 'Engine: Tranco Allowlist', '', 'Safe to open.']
+    }},
+    { type: 'user', text: 'paypa1-secure-login.xyz/verify', time: '14:33' },
+    { type: 'bot', time: '14:33', verdict: {
+      header: 'DANGEROUS LINK DETECTED', cls: 'verdict-danger',
+      lines: ['URL: paypa1-secure-login.xyz/verify', 'Score: 100/100', '', 'Reasons:', '  Brand impersonation detected', '  Suspicious TLD: .xyz', '  Phishing keyword: verify']
+    }},
+  ];
+
+  function createUserMsg(item) {
+    const d = document.createElement('div');
+    d.className = 'msg msg-user';
+    d.innerHTML = `<div style="word-break:break-all">${item.text}</div><div class="msg-time">${item.time} ✓✓</div>`;
+    return d;
+  }
+
+  function createBotMsg(item) {
+    const d = document.createElement('div');
+    d.className = 'msg msg-bot';
+    const v = item.verdict;
+    let html = `<div class="verdict-header ${v.cls}">${v.header}</div>`;
+    v.lines.forEach(l => { html += `<div class="verdict-line">${l}</div>`; });
+    html += `<div class="msg-time">${item.time}</div>`;
+    d.innerHTML = html;
+    return d;
+  }
+
+  function createTyping() {
+    const d = document.createElement('div');
+    d.className = 'msg-typing';
+    d.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+    return d;
+  }
+
+  if (prefersReducedMotion) {
+    conversation.forEach(item => {
+      container.appendChild(item.type === 'user' ? createUserMsg(item) : createBotMsg(item));
+    });
+    return;
+  }
+
+  let i = 0;
+  function next() {
+    if (i >= conversation.length) return;
+    const item = conversation[i];
+    i++;
+
+    if (item.type === 'user') {
+      const msg = createUserMsg(item);
+      msg.style.opacity = '0';
+      container.appendChild(msg);
+      requestAnimationFrame(() => { msg.style.transition = 'opacity 0.3s'; msg.style.opacity = '1'; });
+      setTimeout(next, 600);
+    } else {
+      const typing = createTyping();
+      container.appendChild(typing);
+      setTimeout(() => {
+        container.removeChild(typing);
+        const msg = createBotMsg(item);
+        msg.style.opacity = '0';
+        container.appendChild(msg);
+        requestAnimationFrame(() => { msg.style.transition = 'opacity 0.3s'; msg.style.opacity = '1'; });
+        setTimeout(next, 1200);
+      }, 1400);
+    }
+  }
+
+  // Start after a short delay once hero is visible
+  setTimeout(next, 800);
+})();
+</script>
+</body>
+</html>
